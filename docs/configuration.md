@@ -280,7 +280,15 @@ Defaults for Talk mode (macOS/iOS/Android). Voice IDs fall back to `ELEVENLABS_V
 
 ### `agent`
 
-Controls the embedded agent runtime (model/thinking/verbose/timeouts).
+Controls the agent runtime (backend selection, model, thinking, verbose, timeouts, permissions).
+
+**Backend Options:**
+- `backend`: Choose between `"claude-code"` (default, OAuth-based) or `"pi-agent"` (API key-based)
+- `permissionMode`: Security control for Claude Code SDK only
+  - `"default"` (recommended): Prompts for dangerous operations
+  - `"acceptEdits"`: Auto-accepts file edits, prompts for bash
+  - `"bypassPermissions"`: ⚠️ DANGEROUS - skips all permission checks
+
 `allowedModels` lets `/model` list/filter and enforce a per-session allowlist
 (omit to show the full catalog).
 `modelAliases` adds short names for `/model` (alias -> provider/model).
@@ -288,6 +296,8 @@ Controls the embedded agent runtime (model/thinking/verbose/timeouts).
 ```json5
 {
   agent: {
+    backend: "claude-code",                    // or "pi-agent"
+    permissionMode: "default",                 // Claude Code SDK only (recommended)
     model: "anthropic/claude-opus-4-5",
     allowedModels: [
       "anthropic/claude-opus-4-5",
@@ -315,6 +325,15 @@ Controls the embedded agent runtime (model/thinking/verbose/timeouts).
   }
 }
 ```
+
+**Authentication Requirements:**
+- **Claude Code SDK** (`backend: "claude-code"`):
+  - Requires Claude CLI installed and authenticated: `claude auth login`
+  - Uses OAuth (no API key needed)
+  - Falls back to Pi Agent if CLI not found
+- **Pi Agent** (`backend: "pi-agent"`):
+  - Requires `ANTHROPIC_API_KEY` environment variable
+  - Get your key at: https://console.anthropic.com/settings/keys
 
 `agent.model` should be set as `provider/model` (e.g. `anthropic/claude-opus-4-5`).
 If `modelAliases` is configured, you may also use the alias key (e.g. `Opus`).

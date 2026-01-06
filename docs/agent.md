@@ -1,12 +1,80 @@
 ---
-summary: "Agent runtime (embedded p-mono), workspace contract, and session bootstrap"
+summary: "Agent runtime (Claude Code SDK or Pi Agent), workspace contract, and session bootstrap"
 read_when:
   - Changing agent runtime, workspace bootstrap, or session behavior
+  - Configuring agent backend or permissions
 ---
 <!-- {% raw %} -->
 # Agent Runtime 🤖
 
-CLAWDIS runs a single embedded agent runtime derived from **p-mono** (internal name: **p**).
+CLAWDIS supports two agent backends:
+
+- **Claude Code SDK** (default) — OAuth-based, uses your Claude Pro/Max subscription
+- **Pi Agent** (fallback) — API key-based, derived from **p-mono** (internal name: **p**)
+
+## Agent Backend Configuration
+
+### Claude Code SDK (Recommended)
+
+**Advantages:**
+- ✅ OAuth authentication (no API keys to manage)
+- ✅ Uses Claude Pro/Max subscription (no per-token billing)
+- ✅ Official Anthropic SDK with latest features
+- ✅ Automatic authentication via `claude` CLI
+
+**Configuration:**
+
+```json5
+{
+  "agent": {
+    "backend": "claude-code",         // Default
+    "permissionMode": "default",      // See "Permission Modes" below
+    "workspace": "~/clawd",
+    "model": "anthropic/claude-haiku-4-5"
+  }
+}
+```
+
+**Prerequisites:**
+1. Install Claude Code CLI: See https://docs.anthropic.com/claude-code
+2. Authenticate: `claude auth login` (uses OAuth)
+3. Verify: `which claude` should find the CLI in your PATH
+
+**Permission Modes** (security-critical):
+
+- `"default"` — ⚠️ **RECOMMENDED**: Prompts for dangerous operations (file writes, bash commands)
+- `"acceptEdits"` — Auto-accepts file edits, prompts for bash commands
+- `"bypassPermissions"` — **⚠️ DANGEROUS**: Skips ALL permission checks (use only in fully trusted environments)
+
+⚠️ **Security Warning**: Using `"bypassPermissions"` allows the AI to execute arbitrary bash commands and modify any file in the workspace without confirmation. Only use in environments where you fully trust the workspace content and skills.
+
+See [`SECURITY_REVIEW_CLAUDE_CODE.md`](./SECURITY_REVIEW_CLAUDE_CODE.md) for detailed security analysis.
+
+### Pi Agent (Fallback)
+
+**When to use:**
+- Claude Code CLI not available
+- Prefer explicit API key control
+- Running in restricted environments
+
+**Configuration:**
+
+```json5
+{
+  "agent": {
+    "backend": "pi-agent",
+    "workspace": "~/clawd",
+    "model": "anthropic/claude-haiku-4-5"
+  }
+}
+```
+
+**Prerequisites:**
+- Set `ANTHROPIC_API_KEY` environment variable
+- API key available at: https://console.anthropic.com/settings/keys
+
+**Graceful Fallback:**
+If `backend: "claude-code"` is set but Claude CLI is not found, CLAWDIS automatically falls back to Pi Agent (requires `ANTHROPIC_API_KEY`).
 
 ## Workspace (required)
 
@@ -41,8 +109,15 @@ Clawdis loads skills from three locations (workspace wins on name conflict):
 
 Skills can be gated by config/env (see `skills` in `docs/configuration.md`).
 
-## p-mono integration
+## Backend Implementation Details
 
+### Claude Code SDK
+- Uses `@anthropic-ai/claude-agent-sdk` npm package
+- Spawns Claude CLI subprocess for tool execution
+- OAuth authentication handled by CLI
+- Session history maintained in CLAWDIS format (JSONL)
+
+### Pi Agent (p-mono integration)
 Clawdis reuses pieces of the p-mono codebase (models/tools), but **session management, discovery, and tool wiring are Clawdis-owned**.
 
 - No p-coding agent runtime.
@@ -76,7 +151,15 @@ Incoming user messages are queued while the agent is streaming. The queue is che
 
 At minimum, set:
 - `agent.workspace`
+- `agent.backend` (optional, defaults to `"claude-code"`)
+- `agent.permissionMode` (optional, defaults to `"default"` - RECOMMENDED)
 - `whatsapp.allowFrom` (strongly recommended)
+
+**For Claude Code SDK:**
+- Ensure `claude` CLI is installed and authenticated
+
+**For Pi Agent:**
+- Set `ANTHROPIC_API_KEY` environment variable
 
 ---
 

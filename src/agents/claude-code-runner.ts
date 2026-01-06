@@ -110,6 +110,12 @@ export async function runClaudeCodeAgent(params: {
   let finalText = "";
   const mediaUrls: string[] = [];
 
+  // Determine permission mode from config (default: "default" for security)
+  const permissionMode = params.config?.agent?.permissionMode || "default";
+  const allowDangerouslySkipPermissions = permissionMode === "bypassPermissions";
+
+  console.log(`[claude-code-runner] Permission mode: ${permissionMode}`);
+
   try {
     // Call Claude Agent SDK with OAuth (no API key needed!)
     for await (const message of query({
@@ -118,8 +124,8 @@ export async function runClaudeCodeAgent(params: {
         cwd: resolvedWorkspace,
         systemPrompt: systemPrompt || undefined,
         allowedTools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
-        permissionMode: "bypassPermissions",
-        allowDangerouslySkipPermissions: true,
+        permissionMode,
+        allowDangerouslySkipPermissions,
         model: params.model,
         // OAuth is used automatically if available, no API key needed
       },
