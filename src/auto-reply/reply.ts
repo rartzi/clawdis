@@ -18,8 +18,8 @@ import {
   abortEmbeddedPiRun,
   queueEmbeddedPiMessage,
   resolveEmbeddedSessionLane,
-  runEmbeddedPiAgent,
 } from "../agents/pi-embedded.js";
+import { runAgent } from "../agents/agent-runner.js";
 import { buildWorkspaceSkillSnapshot } from "../agents/skills.js";
 import {
   DEFAULT_AGENT_WORKSPACE_DIR,
@@ -1244,9 +1244,9 @@ export async function getReplyFromConfig(
     if (sessionKey) {
       registerAgentRunContext(runId, { sessionKey });
     }
-    let runResult: Awaited<ReturnType<typeof runEmbeddedPiAgent>>;
+    let runResult: Awaited<ReturnType<typeof runAgent>>;
     try {
-      runResult = await runEmbeddedPiAgent({
+      runResult = await runAgent({
         sessionId: sessionIdFinal,
         sessionKey,
         sessionFile,

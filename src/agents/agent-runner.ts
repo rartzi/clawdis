@@ -77,10 +77,15 @@ export async function runAgent(
     }
 
     // Use Claude Code SDK with OAuth
+    console.log("[agent-runner] Attempting to use Claude Code SDK...");
     try {
-      return await runClaudeCodeAgent(params);
+      const result = await runClaudeCodeAgent(params);
+      console.log("[agent-runner] Claude Code SDK completed successfully");
+      return result;
     } catch (error) {
-      console.error("[agent-runner] Claude Code failed, falling back to Pi Agent:", error);
+      console.error("[agent-runner] Claude Code SDK failed:", error);
+      console.error("[agent-runner] Error stack:", error instanceof Error ? error.stack : "no stack");
+      console.error("[agent-runner] Falling back to Pi Agent");
       return runEmbeddedPiAgent(params);
     }
   }
