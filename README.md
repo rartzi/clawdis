@@ -223,12 +223,30 @@ Minimal `~/.clawdis/clawdis.json`:
 }
 ```
 
-Set `ANTHROPIC_API_KEY` environment variable when using Pi Agent backend.
+**Pi Agent Authentication:**
+- Set `ANTHROPIC_API_KEY` environment variable, OR
+- Store in macOS keychain (retrieved automatically):
+  ```bash
+  security add-generic-password -a "$USER" -s "ANTHROPIC_API_KEY" -w "sk-ant-..."
+  ```
 
 **Permission Modes** (Claude Code SDK only):
 - `"default"` — Prompts for dangerous operations (⚠️ RECOMMENDED for security)
 - `"acceptEdits"` — Auto-accepts file edits, prompts for bash commands
 - `"bypassPermissions"` — **DANGEROUS**: Skips all permission checks (use only in trusted environments)
+
+**After changing backend config, restart the gateway:**
+```bash
+# Kill current gateway
+pkill -f "clawdis gateway"
+
+# Restart gateway
+pnpm clawdis gateway
+```
+
+**Verify which backend is active:**
+- Send `/status` via messaging app to see `Agent: claude-code` or `Agent: embedded pi`
+- All responses include a signature: `[Claude Code SDK]` or `[Pi Agent]`
 
 See [`docs/agent.md`](docs/agent.md) and [`docs/SECURITY_REVIEW_CLAUDE_CODE.md`](docs/SECURITY_REVIEW_CLAUDE_CODE.md) for details.
 
