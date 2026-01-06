@@ -4,6 +4,7 @@ import type { ThinkLevel, VerboseLevel } from "../auto-reply/thinking.js";
 import type { enqueueCommand } from "../process/command-queue.js";
 import type { SkillSnapshot } from "./skills.js";
 import { runEmbeddedPiAgent, type EmbeddedPiRunResult } from "./pi-embedded-runner.js";
+import { runClaudeCodeAgent } from "./claude-code-runner.js";
 
 /**
  * Parameters for running an agent (matches runEmbeddedPiAgent interface)
@@ -75,12 +76,13 @@ export async function runAgent(
       return runEmbeddedPiAgent(params);
     }
 
-    // TODO: Implement Claude Code integration
-    // For now, fall back to Pi Agent
-    console.warn(
-      "[agent-runner] Claude Code backend not yet implemented, falling back to Pi Agent"
-    );
-    return runEmbeddedPiAgent(params);
+    // Use Claude Code SDK with OAuth
+    try {
+      return await runClaudeCodeAgent(params);
+    } catch (error) {
+      console.error("[agent-runner] Claude Code failed, falling back to Pi Agent:", error);
+      return runEmbeddedPiAgent(params);
+    }
   }
 
   // Pi Agent backend

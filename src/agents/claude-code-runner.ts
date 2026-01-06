@@ -1,9 +1,12 @@
 import fs from "node:fs";
+import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { ClawdisConfig } from "../config/config.js";
 import type { ThinkLevel, VerboseLevel } from "../auto-reply/thinking.js";
 import type { enqueueCommand } from "../process/command-queue.js";
 import type { SkillSnapshot } from "./skills.js";
 import type { EmbeddedPiRunResult } from "./pi-embedded-runner.js";
+import { resolveUserPath } from "../utils.js";
+import { loadWorkspaceBootstrapFiles } from "./workspace.js";
 
 /**
  * Load session messages from JSONL session file
@@ -74,33 +77,122 @@ export async function runClaudeCodeAgent(params: {
   enforceFinalTag?: boolean;
 }): Promise<EmbeddedPiRunResult> {
   const started = Date.now();
+  const resolvedWorkspace = resolveUserPath(params.workspaceDir);
 
-  // TODO: Implement Claude Code SDK integration
-  // Steps:
-  // 1. Import { query } from '@anthropic-ai/claude-agent-sdk'
-  // 2. Build system prompt (AGENTS.md + SOUL.md + TOOLS.md + skills)
-  // 3. Load session history from sessionFile
-  // 4. Call query() with streaming options
-  // 5. Map SDK events to onPartialReply/onToolResult callbacks
-  // 6. Return EmbeddedPiRunResult format for compatibility
+  console.log(`[claude-code-runner] Using Claude Code SDK with OAuth`);
+  console.log(`[claude-code-runner] Workspace: ${resolvedWorkspace}`);
+  console.log(`[claude-code-runner] Model: ${params.model || "default"}`);
 
-  // Load previous messages
-  const previousMessages = loadSessionMessages(params.sessionFile);
-  console.log(
-    `[claude-code-runner] Loaded ${previousMessages.length} previous messages`
-  );
+  // Build system prompt from workspace files and skills
+  const bootstrapFiles = await loadWorkspaceBootstrapFiles(resolvedWorkspace);
+  let systemPrompt = "";
 
-  // Build system prompt
-  let systemPrompt = params.extraSystemPrompt || "";
-  if (params.skillsSnapshot?.prompt) {
-    systemPrompt += "\n\n" + params.skillsSnapshot.prompt;
+  // Add workspace bootstrap files (AGENTS.md, SOUL.md, TOOLS.md, etc.)
+  for (const file of bootstrapFiles) {
+    if (file.content) {
+      systemPrompt += file.content + "\n\n";
+    }
   }
 
-  console.log("[claude-code-runner] System prompt length:", systemPrompt.length);
-  console.log("[claude-code-runner] User prompt:", params.prompt);
+  // Add skills documentation
+  if (params.skillsSnapshot?.prompt) {
+    systemPrompt += params.skillsSnapshot.prompt + "\n\n";
+  }
 
-  // Stub implementation - will be replaced with actual SDK integration
-  throw new Error(
-    "Claude Code SDK integration not yet implemented. Please set agent.backend = 'pi-agent' in config."
-  );
+  // Add any extra system prompt
+  if (params.extraSystemPrompt) {
+    systemPrompt += params.extraSystemPrompt + "\n\n";
+  }
+
+  console.log(`[claude-code-runner] System prompt length: ${systemPrompt.length} chars`);
+
+  // Accumulate the final response
+  let finalText = "";
+  const mediaUrls: string[] = [];
+
+  try {
+    // Call Claude Agent SDK with OAuth (no API key needed!)
+    for await (const message of query({
+      prompt: params.prompt,
+      options: {
+        cwd: resolvedWorkspace,
+        systemPrompt: systemPrompt || undefined,
+        allowedTools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
+        permissionMode: "bypassPermissions",
+        allowDangerouslySkipPermissions: true,
+        model: params.model,
+        // OAuth is used automatically if available, no API key needed
+      },
+    })) {
+      // Handle streaming assistant messages (partial text)
+      if (message.type === "stream_event") {
+        // Stream events are emitted during response generation
+        // We can extract partial text from these if needed
+        const event = message.event;
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+          finalText += event.delta.text;
+          params.onPartialReply?.({ text: finalText });
+        }
+      }
+
+      // Handle assistant messages (full responses)
+      if (message.type === "assistant") {
+        // Extract text from assistant message
+        const content = message.message.content;
+        for (const block of content) {
+          if (block.type === "text") {
+            finalText += block.text;
+          }
+        }
+        params.onPartialReply?.({ text: finalText });
+      }
+
+      // Handle final result
+      if (message.type === "result") {
+        if (message.subtype === "success") {
+          finalText = message.result;
+
+          const durationMs = Date.now() - started;
+
+          return {
+            payloads: [{ text: finalText, mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined }],
+            meta: {
+              durationMs,
+              agentMeta: {
+                sessionId: params.sessionId,
+                provider: "anthropic",
+                model: params.model || "claude-sonnet-4-5",
+                usage: message.usage ? {
+                  input: message.usage.input_tokens || 0,
+                  output: message.usage.output_tokens || 0,
+                  total: (message.usage.input_tokens || 0) + (message.usage.output_tokens || 0),
+                } : undefined,
+              },
+            },
+          };
+        } else {
+          // Error result
+          const errorMsg = message.errors?.join("; ") || `Query failed: ${message.subtype}`;
+          throw new Error(errorMsg);
+        }
+      }
+    }
+
+    // If we get here without a result, return what we have
+    const durationMs = Date.now() - started;
+    return {
+      payloads: [{ text: finalText || "No response", mediaUrls: mediaUrls.length > 0 ? mediaUrls : undefined }],
+      meta: {
+        durationMs,
+        agentMeta: {
+          sessionId: params.sessionId,
+          provider: "anthropic",
+          model: params.model || "claude-sonnet-4-5",
+        },
+      },
+    };
+  } catch (error) {
+    console.error("[claude-code-runner] Error:", error);
+    throw error;
+  }
 }
