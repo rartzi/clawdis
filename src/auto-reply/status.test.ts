@@ -35,7 +35,7 @@ describe("buildStatusMessage", () => {
     });
 
     expect(text).toContain("⚙️ Status");
-    expect(text).toContain("Agent: embedded pi");
+    expect(text).toContain("Agent: claude-code"); // Default backend
     expect(text).toContain("Context: 16k/32k (50%)");
     expect(text).toContain("Session: main");
     expect(text).toContain("Web: linked");
@@ -51,9 +51,23 @@ describe("buildStatusMessage", () => {
       webLinked: false,
     });
 
-    expect(text).toContain("Agent: embedded pi");
+    expect(text).toContain("Agent: claude-code"); // Default backend
     expect(text).toContain("Context:");
     expect(text).toContain("Web: not linked");
+  });
+
+  it("shows pi-agent backend when explicitly configured", () => {
+    const text = buildStatusMessage({
+      agent: {
+        backend: "pi-agent",
+        model: "anthropic/claude-haiku-4-5",
+      },
+      sessionScope: "per-sender",
+      webLinked: true,
+    });
+
+    expect(text).toContain("Agent: embedded pi");
+    expect(text).toContain("anthropic/claude-haiku-4-5");
   });
 
   it("includes group activation for group sessions", () => {
