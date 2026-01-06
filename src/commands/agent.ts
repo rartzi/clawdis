@@ -11,7 +11,7 @@ import {
   modelKey,
   resolveConfiguredModelRef,
 } from "../agents/model-selection.js";
-import { runEmbeddedPiAgent } from "../agents/pi-embedded.js";
+import { runAgent } from "../agents/agent-runner.js";
 import { buildWorkspaceSkillSnapshot } from "../agents/skills.js";
 import {
   DEFAULT_AGENT_WORKSPACE_DIR,
@@ -327,9 +327,9 @@ export async function agentCommand(
     },
   });
 
-  let result: Awaited<ReturnType<typeof runEmbeddedPiAgent>>;
+  let result: Awaited<ReturnType<typeof runAgent>>;
   try {
-    result = await runEmbeddedPiAgent({
+    result = await runAgent({
       sessionId,
       sessionKey,
       sessionFile,

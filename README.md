@@ -35,7 +35,7 @@ Your surfaces
 │       (control plane)         │  tcp://0.0.0.0:18790 (optional Bridge)
 └──────────────┬────────────────┘
                │
-               ├─ Pi agent (RPC)
+               ├─ Claude Code SDK (OAuth) or Pi Agent (API key)
                ├─ CLI (clawdis …)
                ├─ WebChat (browser)
                ├─ macOS app (Clawdis.app)
@@ -58,7 +58,9 @@ Your surfaces
 - **Gateway** is the single source of truth for sessions/providers.
 - **Loopback-first**: `ws://127.0.0.1:18789` by default.
 - **Bridge** (optional) exposes a paired-node port for iOS/Android.
-- **Agent runtime** is **Pi** in RPC mode.
+- **Agent runtime** supports two backends:
+  - **Claude Code SDK** (default) — uses OAuth authentication with Claude Pro/Max subscription
+  - **Pi Agent** (fallback) — RPC mode with Anthropic API key
 
 ## Quick start (from source)
 
@@ -193,6 +195,60 @@ Minimal `~/.clawdis/clawdis.json`:
   }
 }
 ```
+
+### Agent Backend
+
+**Claude Code SDK** (default, recommended for Claude Pro/Max users):
+
+```json5
+{
+  agent: {
+    backend: "claude-code",           // Uses OAuth (no API key needed)
+    permissionMode: "default",        // "default" | "acceptEdits" | "bypassPermissions"
+    workspace: "~/clawd",
+    model: "anthropic/claude-haiku-4-5"
+  }
+}
+```
+
+**Pi Agent** (API key-based):
+
+```json5
+{
+  agent: {
+    backend: "pi-agent",              // Uses ANTHROPIC_API_KEY
+    workspace: "~/clawd",
+    model: "anthropic/claude-haiku-4-5"
+  }
+}
+```
+
+**Pi Agent Authentication:**
+- Set `ANTHROPIC_API_KEY` environment variable, OR
+- Store in macOS keychain (retrieved automatically):
+  ```bash
+  security add-generic-password -a "$USER" -s "ANTHROPIC_API_KEY" -w "sk-ant-..."
+  ```
+
+**Permission Modes** (Claude Code SDK only):
+- `"default"` — Prompts for dangerous operations (⚠️ RECOMMENDED for security)
+- `"acceptEdits"` — Auto-accepts file edits, prompts for bash commands
+- `"bypassPermissions"` — **DANGEROUS**: Skips all permission checks (use only in trusted environments)
+
+**After changing backend config, restart the gateway:**
+```bash
+# Kill current gateway
+pkill -f "clawdis gateway"
+
+# Restart gateway
+pnpm clawdis gateway
+```
+
+**Verify which backend is active:**
+- Send `/status` via messaging app to see `Agent: claude-code` or `Agent: embedded pi`
+- All responses include a signature: `[Claude Code SDK]` or `[Pi Agent]`
+
+See [`docs/agent.md`](docs/agent.md) and [`docs/SECURITY_REVIEW_CLAUDE_CODE.md`](docs/SECURITY_REVIEW_CLAUDE_CODE.md) for details.
 
 Browser control (optional):
 

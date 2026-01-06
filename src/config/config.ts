@@ -489,6 +489,15 @@ export type ClawdisConfig = {
   skills?: SkillsConfig;
   models?: ModelsConfig;
   agent?: {
+    /** Agent backend to use (claude-code or pi-agent). Default: claude-code. */
+    backend?: "claude-code" | "pi-agent";
+    /**
+     * Permission mode for Claude Code SDK agent.
+     * - "default": Prompt for dangerous operations (RECOMMENDED)
+     * - "acceptEdits": Auto-accept file edits, prompt for bash
+     * - "bypassPermissions": Skip all prompts (DANGEROUS - use only in trusted environments)
+     */
+    permissionMode?: "default" | "acceptEdits" | "bypassPermissions";
     /** Model id (provider/model), e.g. "anthropic/claude-opus-4-5". */
     model?: string;
     /** Agent working directory (preferred). Used as the default cwd for agent runs. */
@@ -861,6 +870,16 @@ const ClawdisSchema = z.object({
   models: ModelsConfigSchema,
   agent: z
     .object({
+      backend: z
+        .union([z.literal("claude-code"), z.literal("pi-agent")])
+        .optional(),
+      permissionMode: z
+        .union([
+          z.literal("default"),
+          z.literal("acceptEdits"),
+          z.literal("bypassPermissions"),
+        ])
+        .optional(),
       model: z.string().optional(),
       workspace: z.string().optional(),
       allowedModels: z.array(z.string()).optional(),

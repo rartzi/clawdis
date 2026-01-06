@@ -210,7 +210,10 @@ export function buildStatusMessage(args: StatusArgs): string {
 
   const modelLabel = model ? `${resolved.provider}/${model}` : "unknown";
 
-  const agentLine = `Agent: embedded pi • ${modelLabel}`;
+  // Show actual backend from config (default: claude-code)
+  const backend = args.agent?.backend ?? "claude-code";
+  const backendLabel = backend === "claude-code" ? "claude-code" : "embedded pi";
+  const agentLine = `Agent: ${backendLabel} • ${modelLabel}`;
 
   const workspaceLine = args.workspaceDir
     ? `Workspace: ${abbreviatePath(args.workspaceDir)}`
