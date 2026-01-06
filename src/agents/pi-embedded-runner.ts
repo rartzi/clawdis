@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -255,6 +256,34 @@ function resolveModel(
   return { model, authStorage, modelRegistry };
 }
 
+/**
+ * Retrieve API key from macOS keychain.
+ * Returns null if not found or not on macOS.
+ */
+function getApiKeyFromKeychain(provider: string): string | null {
+  // Only supported on macOS
+  if (process.platform !== "darwin") return null;
+
+  try {
+    const serviceName = `${provider.toUpperCase()}_API_KEY`;
+    const username = process.env.USER || os.userInfo().username;
+
+    const key = execSync(
+      `security find-generic-password -a "${username}" -s "${serviceName}" -w`,
+      { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] }
+    ).trim();
+
+    if (key && key.length > 0) {
+      console.log(`[pi-agent] Retrieved ${provider} API key from macOS keychain`);
+      return key;
+    }
+  } catch {
+    // Key not found in keychain (this is normal, not an error)
+  }
+
+  return null;
+}
+
 async function getApiKeyForModel(
   model: Model<Api>,
   authStorage: ReturnType<typeof discoverAuthStorage>,
@@ -268,6 +297,9 @@ async function getApiKeyForModel(
   }
   const envKey = getEnvApiKey(model.provider);
   if (envKey) return envKey;
+  // Try macOS keychain (fallback if env var not set)
+  const keychainKey = getApiKeyFromKeychain(model.provider);
+  if (keychainKey) return keychainKey;
   if (isOAuthProvider(model.provider)) {
     const oauthPath = resolveClawdisOAuthPath();
     const storage = loadOAuthStorageAt(oauthPath);
