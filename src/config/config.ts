@@ -489,6 +489,8 @@ export type ClawdisConfig = {
   skills?: SkillsConfig;
   models?: ModelsConfig;
   agent?: {
+    /** Agent backend to use (claude-code or pi-agent). Default: claude-code. */
+    backend?: "claude-code" | "pi-agent";
     /** Model id (provider/model), e.g. "anthropic/claude-opus-4-5". */
     model?: string;
     /** Agent working directory (preferred). Used as the default cwd for agent runs. */
@@ -861,6 +863,9 @@ const ClawdisSchema = z.object({
   models: ModelsConfigSchema,
   agent: z
     .object({
+      backend: z
+        .union([z.literal("claude-code"), z.literal("pi-agent")])
+        .optional(),
       model: z.string().optional(),
       workspace: z.string().optional(),
       allowedModels: z.array(z.string()).optional(),
